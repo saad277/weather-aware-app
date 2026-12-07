@@ -1,122 +1,151 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useMemo, useState } from 'react'
+import { USING_MOCK_API } from './api/client'
+import useTripPlanner from './hooks/useTripPlanner'
+import TripForm from './components/TripForm'
+import RouteList from './components/RouteList'
+import MapView from './components/MapView'
+import ForecastSlider from './components/ForecastSlider'
+import RiskLegend from './components/RiskLegend'
+import CheckpointPanel from './components/CheckpointPanel'
+import { formatLoad } from './lib/format'
 
-function App() {
-  const [count, setCount] = useState(0)
+const HOUR_MS = 3600_000
 
+function EmptyState() {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <div className="pointer-events-none absolute inset-0 z-[500] grid place-items-center p-6">
+      <div className="max-w-sm rounded-2xl bg-white/95 p-6 text-center shadow-xl ring-1 ring-slate-200 backdrop-blur">
+        <div className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-sky-50 text-2xl">🚚</div>
+        <h2 className="font-semibold text-slate-900">Plan a weather-safe trip</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Enter your origin, destination, departure time and load. We'll compare 3 routes against the forecast at each checkpoint.
+        </p>
+      </div>
+    </div>
   )
 }
 
-export default App
+export default function App() {
+  const { trip, status, error, forecast, forecastLoading, plan } = useTripPlanner()
+  const [selection, setSelection] = useState({ tripId: null, routeId: null })
+  const [focusedIndex, setFocusedIndex] = useState(null)
+  const [forecastHour, setForecastHour] = useState(0)
+  const [heatmapVisible, setHeatmapVisible] = useState(true)
+
+  // Default to the recommended route whenever a new trip arrives
+  const selectedRouteId = trip && selection.tripId === trip.tripId ? selection.routeId : trip?.recommendedRouteId
+  const selectedRoute = trip?.routes.find((r) => r.id === selectedRouteId)
+  const focusedCheckpoint = selectedRoute?.checkpoints.find((c) => c.index === focusedIndex) ?? null
+
+  const handlePlan = useCallback(
+    async (params) => {
+      setFocusedIndex(null)
+      await plan(params)
+      // Start the slider at departure time
+      const offset = Math.round((new Date(params.departureTime) - new Date().setMinutes(0, 0, 0)) / HOUR_MS)
+      setForecastHour(Math.max(0, Math.min(48, offset)))
+    },
+    [plan],
+  )
+
+  const selectRoute = useCallback(
+    (routeId) => {
+      setSelection({ tripId: trip?.tripId, routeId })
+      setFocusedIndex(null)
+    },
+    [trip],
+  )
+
+  const heatmap = useMemo(() => {
+    if (!forecast || !heatmapVisible) return null
+    return { url: forecast.frames[forecastHour], bounds: forecast.bounds }
+  }, [forecast, forecastHour, heatmapVisible])
+
+  const forecastStart = forecast?.forecastStart ?? trip?.forecastStart
+  const sliderTime = forecastStart ? new Date(forecastStart).getTime() + forecastHour * HOUR_MS : null
+  const tripWindow = selectedRoute && {
+    start: new Date(selectedRoute.departureTime).getTime(),
+    end: new Date(selectedRoute.arrivalTime).getTime(),
+  }
+
+  return (
+    <div className="flex h-full flex-col lg:flex-row">
+      <aside className="flex shrink-0 flex-col border-slate-200 bg-white lg:h-full lg:w-[380px] lg:border-r">
+        <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="grid size-9 place-items-center rounded-lg bg-sky-700 text-white">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 15a4 4 0 0 0 4 4h9a5 5 0 1 0-.1-9.999 5.002 5.002 0 1 0-9.78 2.096A4.001 4.001 0 0 0 3 15Z" />
+            </svg>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-base leading-tight font-semibold text-slate-900">Weather-Aware Routing</h1>
+            <p className="text-xs text-slate-500">Safest route for your load and departure</p>
+          </div>
+          {USING_MOCK_API && (
+            <span title="Using in-browser mock data until the Django API is connected" className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200">
+              DEMO DATA
+            </span>
+          )}
+        </header>
+
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+          <TripForm onSubmit={handlePlan} loading={status === 'loading'} />
+
+          {status === 'error' && (
+            <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
+              {error}
+            </div>
+          )}
+
+          {trip && status !== 'error' && (
+            <div className={`space-y-3 transition-opacity ${status === 'loading' ? 'opacity-50' : ''}`}>
+              <div className="flex items-baseline justify-between border-t border-slate-100 pt-4">
+                <h2 className="text-sm font-semibold text-slate-900">Route options</h2>
+                <span className="text-xs text-slate-500">
+                  {formatLoad(trip.loadLb)} · every {trip.intervalMiles} mi
+                </span>
+              </div>
+              <RouteList trip={trip} selectedRouteId={selectedRouteId} onSelect={selectRoute} />
+            </div>
+          )}
+        </div>
+      </aside>
+
+      <main className="flex min-h-[70vh] flex-1 flex-col lg:min-h-0">
+        <div className="relative min-h-0 flex-1">
+          <MapView
+            trip={trip}
+            selectedRouteId={selectedRouteId}
+            onSelectRoute={selectRoute}
+            heatmap={heatmap}
+            focusedCheckpoint={focusedCheckpoint}
+            sliderTime={sliderTime}
+          />
+
+          {!trip && status !== 'loading' && <EmptyState />}
+
+          <div className="absolute top-3 right-3 z-[500]">
+            <RiskLegend />
+          </div>
+
+          {trip && (
+            <div className="absolute inset-x-3 bottom-3 z-[500] flex justify-center lg:right-16">
+              <ForecastSlider
+                hour={forecastHour}
+                maxHour={forecast?.hours ?? 48}
+                onChange={setForecastHour}
+                forecastStart={forecastStart}
+                tripWindow={tripWindow}
+                loading={forecastLoading || !forecast}
+                visible={heatmapVisible}
+                onToggleVisible={() => setHeatmapVisible((v) => !v)}
+              />
+            </div>
+          )}
+        </div>
+
+        {selectedRoute && <CheckpointPanel key={selectedRoute.id} route={selectedRoute} focusedIndex={focusedIndex} onFocus={setFocusedIndex} />}
+      </main>
+    </div>
+  )
+}
