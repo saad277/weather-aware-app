@@ -1,9 +1,11 @@
+import type { LatLng } from '../types'
+
 const EARTH_RADIUS_MI = 3958.8
-const toRad = (d) => (d * Math.PI) / 180
-const round5 = (n) => Math.round(n * 1e5) / 1e5
+const toRad = (d: number) => (d * Math.PI) / 180
+const round5 = (n: number) => Math.round(n * 1e5) / 1e5
 
 /** Great-circle distance in miles between [lat, lng] pairs. */
-export function haversineMiles(a, b) {
+export function haversineMiles(a: LatLng, b: LatLng): number {
   const dLat = toRad(b[0] - a[0])
   const dLng = toRad(b[1] - a[1])
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLng / 2) ** 2
@@ -11,14 +13,14 @@ export function haversineMiles(a, b) {
 }
 
 /** Running distance in miles at each vertex of a polyline. */
-export function cumulativeMiles(geometry) {
+export function cumulativeMiles(geometry: LatLng[]): number[] {
   const cum = [0]
   for (let i = 1; i < geometry.length; i++) cum.push(cum[i - 1] + haversineMiles(geometry[i - 1], geometry[i]))
   return cum
 }
 
 /** Interpolated [lat, lng] at a given mile along a polyline. */
-export function pointAtMile(geometry, cum, mile) {
+export function pointAtMile(geometry: LatLng[], cum: number[], mile: number): LatLng {
   const i = cum.findIndex((m) => m >= mile)
   if (i === -1) return geometry[geometry.length - 1]
   if (i === 0) return geometry[0]

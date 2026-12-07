@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { RISK_LEVELS } from '../lib/risk'
 
-const ROWS = [
+const ROWS: [string, string[]][] = [
   ['Wind (mph)', ['<25', '25–34', '35–44', '45–54', '≥55']],
   ['Rain (in/hr)', ['<0.10', '0.10–0.25', '0.25–0.50', '0.50–1.00', '>1.00']],
   ['Snow (in/hr)', ['<0.5', '0.5–1.0', '1.0–2.0', '2.0–3.0', '>3.0']],

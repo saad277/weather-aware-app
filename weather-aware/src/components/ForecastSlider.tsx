@@ -1,9 +1,35 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 
 const HOUR_MS = 3600_000
 const timeFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 
-export default function ForecastSlider({ hour, maxHour, onChange, forecastStart, tripWindow, loading, visible, onToggleVisible }) {
+export interface TripWindow {
+  /** Epoch ms */
+  start: number
+  end: number
+}
+
+interface ForecastSliderProps {
+  hour: number
+  maxHour: number
+  onChange: Dispatch<SetStateAction<number>>
+  forecastStart: string
+  tripWindow: TripWindow | undefined
+  loading: boolean
+  visible: boolean
+  onToggleVisible: () => void
+}
+
+export default function ForecastSlider({
+  hour,
+  maxHour,
+  onChange,
+  forecastStart,
+  tripWindow,
+  loading,
+  visible,
+  onToggleVisible,
+}: ForecastSliderProps) {
   const [playing, setPlaying] = useState(false)
 
   useEffect(() => {
@@ -13,10 +39,10 @@ export default function ForecastSlider({ hour, maxHour, onChange, forecastStart,
   }, [playing, maxHour, onChange])
 
   const start = new Date(forecastStart).getTime()
-  const pct = (h) => `${(Math.min(maxHour, Math.max(0, h)) / maxHour) * 100}%`
-  const windowStart = tripWindow && (tripWindow.start - start) / HOUR_MS
-  const windowEnd = tripWindow && (tripWindow.end - start) / HOUR_MS
-  const showWindow = tripWindow && windowEnd > 0 && windowStart < maxHour
+  const pct = (h: number) => `${(Math.min(maxHour, Math.max(0, h)) / maxHour) * 100}%`
+  const windowStart = tripWindow ? (tripWindow.start - start) / HOUR_MS : 0
+  const windowEnd = tripWindow ? (tripWindow.end - start) / HOUR_MS : 0
+  const showWindow = !!tripWindow && windowEnd > 0 && windowStart < maxHour
 
   return (
     <div className="w-full max-w-2xl rounded-2xl bg-white/95 p-3 shadow-lg ring-1 ring-slate-200 backdrop-blur">

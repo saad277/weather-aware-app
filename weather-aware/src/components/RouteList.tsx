@@ -1,10 +1,11 @@
 import { RISK_LEVELS } from '../lib/risk'
 import { formatDuration, formatEta, formatMiles } from '../lib/format'
 import RiskBadge from './RiskBadge'
+import type { Route, RouteSummary, Trip } from '../types'
 
-const MILE_KEYS = ['lowMiles', 'moderateMiles', 'highMiles', 'severeMiles', 'noTravelMiles']
+const MILE_KEYS: (keyof RouteSummary)[] = ['lowMiles', 'moderateMiles', 'highMiles', 'severeMiles', 'noTravelMiles']
 
-function RiskMilesBar({ summary }) {
+function RiskMilesBar({ summary }: { summary: RouteSummary }) {
   const total = MILE_KEYS.reduce((sum, k) => sum + summary[k], 0) || 1
   return (
     <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
@@ -21,7 +22,14 @@ function RiskMilesBar({ summary }) {
   )
 }
 
-function Stat({ label, value, emphasis }) {
+interface StatProps {
+  label: string
+  value: string | number
+  /** Tailwind text colour class */
+  emphasis?: string
+}
+
+function Stat({ label, value, emphasis }: StatProps) {
   return (
     <div>
       <dt className="text-[11px] tracking-wide text-slate-400 uppercase">{label}</dt>
@@ -30,7 +38,14 @@ function Stat({ label, value, emphasis }) {
   )
 }
 
-function RouteCard({ route, selected, recommended, onSelect }) {
+interface RouteCardProps {
+  route: Route
+  selected: boolean
+  recommended: boolean
+  onSelect: (routeId: string) => void
+}
+
+function RouteCard({ route, selected, recommended, onSelect }: RouteCardProps) {
   const s = route.summary
   return (
     <button
@@ -78,7 +93,13 @@ function RouteCard({ route, selected, recommended, onSelect }) {
   )
 }
 
-export default function RouteList({ trip, selectedRouteId, onSelect }) {
+interface RouteListProps {
+  trip: Trip
+  selectedRouteId: string | undefined
+  onSelect: (routeId: string) => void
+}
+
+export default function RouteList({ trip, selectedRouteId, onSelect }: RouteListProps) {
   const routes = [...trip.routes].sort((a, b) => a.rank - b.rank)
   return (
     <div className="space-y-3">

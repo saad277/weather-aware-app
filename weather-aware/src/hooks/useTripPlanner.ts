@@ -1,32 +1,44 @@
 import { useCallback, useRef, useState } from 'react'
+import type { LatLngBoundsLiteral } from 'leaflet'
 import { getCorridorForecast, planTrip } from '../api/client'
 import { renderFrames } from '../lib/heatmap'
+import type { PlanTripParams, Trip } from '../types'
+
+export type PlanStatus = 'idle' | 'loading' | 'success' | 'error'
+
+export interface ForecastFrames {
+  forecastStart: string
+  hours: number
+  bounds: LatLngBoundsLiteral
+  /** PNG data URLs, one per forecast hour */
+  frames: string[]
+}
 
 /**
  * Plans a trip, then loads the corridor forecast and pre-renders every
  * heatmap frame so scrubbing the slider is just an image swap.
  */
 export default function useTripPlanner() {
-  const [trip, setTrip] = useState(null)
-  const [status, setStatus] = useState('idle') // idle | loading | success | error
-  const [error, setError] = useState(null)
-  const [forecast, setForecast] = useState(null) // { bounds, hours, frames: dataURL[] }
+  const [trip, setTrip] = useState<Trip | null>(null)
+  const [status, setStatus] = useState<PlanStatus>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const [forecast, setForecast] = useState<ForecastFrames | null>(null)
   const [forecastLoading, setForecastLoading] = useState(false)
   const requestId = useRef(0)
 
-  const plan = useCallback(async (params) => {
+  const plan = useCallback(async (params: PlanTripParams) => {
     const id = ++requestId.current
     setStatus('loading')
     setError(null)
     setForecast(null)
 
-    let result
+    let result: Trip
     try {
       result = await planTrip(params)
     } catch (err) {
       if (id !== requestId.current) return
       setStatus('error')
-      setError(err.message || 'Something went wrong')
+      setError((err instanceof Error && err.message) || 'Something went wrong')
       return
     }
     if (id !== requestId.current) return

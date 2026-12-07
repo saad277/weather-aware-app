@@ -7,6 +7,9 @@ import ForecastSlider from './components/ForecastSlider'
 import RiskLegend from './components/RiskLegend'
 import CheckpointPanel from './components/CheckpointPanel'
 import { formatLoad } from './lib/format'
+import type { PlanTripParams } from './types'
+import type { HeatmapLayer } from './components/MapView'
+import type { TripWindow } from './components/ForecastSlider'
 
 const HOUR_MS = 3600_000
 
@@ -26,43 +29,43 @@ function EmptyState() {
 
 export default function App() {
   const { trip, status, error, forecast, forecastLoading, plan } = useTripPlanner()
-  const [selection, setSelection] = useState({ tripId: null, routeId: null })
-  const [focusedIndex, setFocusedIndex] = useState(null)
+  const [selection, setSelection] = useState<{ tripId: string | null; routeId: string | null }>({ tripId: null, routeId: null })
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null)
   const [forecastHour, setForecastHour] = useState(0)
   const [heatmapVisible, setHeatmapVisible] = useState(true)
 
   // Default to the recommended route whenever a new trip arrives
-  const selectedRouteId = trip && selection.tripId === trip.tripId ? selection.routeId : trip?.recommendedRouteId
+  const selectedRouteId = (trip && selection.tripId === trip.tripId ? selection.routeId : trip?.recommendedRouteId) ?? undefined
   const selectedRoute = trip?.routes.find((r) => r.id === selectedRouteId)
   const focusedCheckpoint = selectedRoute?.checkpoints.find((c) => c.index === focusedIndex) ?? null
 
   const handlePlan = useCallback(
-    async (params) => {
+    async (params: PlanTripParams) => {
       setFocusedIndex(null)
       await plan(params)
       // Start the slider at departure time
-      const offset = Math.round((new Date(params.departureTime) - new Date().setMinutes(0, 0, 0)) / HOUR_MS)
+      const offset = Math.round((new Date(params.departureTime).getTime() - new Date().setMinutes(0, 0, 0)) / HOUR_MS)
       setForecastHour(Math.max(0, Math.min(48, offset)))
     },
     [plan],
   )
 
   const selectRoute = useCallback(
-    (routeId) => {
-      setSelection({ tripId: trip?.tripId, routeId })
+    (routeId: string) => {
+      setSelection({ tripId: trip?.tripId ?? null, routeId })
       setFocusedIndex(null)
     },
     [trip],
   )
 
-  const heatmap = useMemo(() => {
+  const heatmap = useMemo((): HeatmapLayer | null => {
     if (!forecast || !heatmapVisible) return null
     return { url: forecast.frames[forecastHour], bounds: forecast.bounds }
   }, [forecast, forecastHour, heatmapVisible])
 
   const forecastStart = forecast?.forecastStart ?? trip?.forecastStart
   const sliderTime = forecastStart ? new Date(forecastStart).getTime() + forecastHour * HOUR_MS : null
-  const tripWindow = selectedRoute && {
+  const tripWindow: TripWindow | undefined = selectedRoute && {
     start: new Date(selectedRoute.departureTime).getTime(),
     end: new Date(selectedRoute.arrivalTime).getTime(),
   }
@@ -128,7 +131,7 @@ export default function App() {
                 hour={forecastHour}
                 maxHour={forecast?.hours ?? 48}
                 onChange={setForecastHour}
-                forecastStart={forecastStart}
+                forecastStart={forecastStart ?? trip.forecastStart}
                 tripWindow={tripWindow}
                 loading={forecastLoading || !forecast}
                 visible={heatmapVisible}

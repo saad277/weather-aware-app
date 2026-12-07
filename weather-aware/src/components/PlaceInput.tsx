@@ -1,21 +1,34 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { searchPlaces } from '../api/client'
+import type { Place } from '../types'
 
 const DEBOUNCE_MS = 250
 
 /**
  * Search-as-you-type place picker.
- * value: { text: string, place: {name, lat, lng} | null }. Typing clears `place`;
- * picking a suggestion sets both.
+ * Typing clears `place`; picking a suggestion sets both.
  */
-export default function PlaceInput({ id, value, onChange, placeholder, className }) {
-  const [results, setResults] = useState([])
+export interface PlaceValue {
+  text: string
+  place: Place | null
+}
+
+interface PlaceInputProps {
+  id: string
+  value: PlaceValue
+  onChange: (value: PlaceValue) => void
+  placeholder?: string
+  className?: string
+}
+
+export default function PlaceInput({ id, value, onChange, placeholder, className }: PlaceInputProps) {
+  const [results, setResults] = useState<Place[]>([])
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError] = useState<string | null>(null)
   const listId = useId()
-  const blurTimer = useRef()
+  const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const query = value.place ? '' : value.text.trim()
 
@@ -29,7 +42,8 @@ export default function PlaceInput({ id, value, onChange, placeholder, className
         setError(null)
         setActive(-1)
       } catch (err) {
-        if (err.name !== 'AbortError') setError(err.message)
+        if (!(err instanceof Error)) setError(String(err))
+        else if (err.name !== 'AbortError') setError(err.message)
       } finally {
         if (!controller.signal.aborted) setLoading(false)
       }
@@ -40,14 +54,14 @@ export default function PlaceInput({ id, value, onChange, placeholder, className
     }
   }, [query])
 
-  const showList = open && query.length >= 2 && (results.length > 0 || error || !loading)
+  const showList = open && query.length >= 2 && (results.length > 0 || !!error || !loading)
 
-  function pick(place) {
+  function pick(place: Place) {
     onChange({ text: place.name, place })
     setOpen(false)
   }
 
-  function onKeyDown(e) {
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (!showList || results.length === 0) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
@@ -82,7 +96,9 @@ export default function PlaceInput({ id, value, onChange, placeholder, className
           setOpen(true)
         }}
         onFocus={() => setOpen(true)}
-        onBlur={() => (blurTimer.current = setTimeout(() => setOpen(false), 120))}
+        onBlur={() => {
+          blurTimer.current = setTimeout(() => setOpen(false), 120)
+        }}
         onKeyDown={onKeyDown}
         className={`${className} pr-8`}
       />

@@ -1,17 +1,25 @@
-import { useState } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { nextHourLocalInput } from '../lib/format'
-import PlaceInput from './PlaceInput'
+import PlaceInput, { type PlaceValue } from './PlaceInput'
+import type { CheckpointInterval, PlanTripParams } from '../types'
 
-const INTERVALS = [10, 25, 50]
+const INTERVALS: CheckpointInterval[] = [10, 25, 50]
 const LOAD_PRESETS = [20000, 35000, 45000]
 
-const DEFAULT_ORIGIN = { text: 'Denver, Colorado, US', place: { name: 'Denver, Colorado, US', lat: 39.73924, lng: -104.98486 } }
-const DEFAULT_DESTINATION = { text: 'Chicago, Illinois, US', place: { name: 'Chicago, Illinois, US', lat: 41.87556, lng: -87.62442 } }
+const DEFAULT_ORIGIN: PlaceValue = { text: 'Denver, Colorado, US', place: { name: 'Denver, Colorado, US', lat: 39.73924, lng: -104.98486 } }
+const DEFAULT_DESTINATION: PlaceValue = { text: 'Chicago, Illinois, US', place: { name: 'Chicago, Illinois, US', lat: 41.87556, lng: -87.62442 } }
 
 const inputClass =
   'block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-600 focus:outline-none disabled:bg-slate-50'
 
-function Field({ label, htmlFor, children, hint }) {
+interface FieldProps {
+  label: string
+  htmlFor?: string
+  hint?: string
+  children: ReactNode
+}
+
+function Field({ label, htmlFor, children, hint }: FieldProps) {
   return (
     <div>
       <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-slate-600">
@@ -23,14 +31,20 @@ function Field({ label, htmlFor, children, hint }) {
   )
 }
 
-export default function TripForm({ onSubmit, loading }) {
+interface TripFormProps {
+  onSubmit: (params: PlanTripParams) => void
+  loading: boolean
+}
+
+export default function TripForm({ onSubmit, loading }: TripFormProps) {
   const [origin, setOrigin] = useState(DEFAULT_ORIGIN)
   const [destination, setDestination] = useState(DEFAULT_DESTINATION)
   const [departure, setDeparture] = useState(nextHourLocalInput)
-  const [loadLb, setLoadLb] = useState(38000)
-  const [intervalMiles, setIntervalMiles] = useState(25)
+  // Kept as the raw input string while typing; converted on submit
+  const [loadLb, setLoadLb] = useState<number | string>(38000)
+  const [intervalMiles, setIntervalMiles] = useState<CheckpointInterval>(25)
 
-  function handleSubmit(e) {
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     onSubmit({
       // A picked suggestion carries coordinates; otherwise the server looks up the text
