@@ -35,3 +35,5 @@ htmlcov/
 Thumbs.db
 *.log
 fs-assessment-spotter.pdf
+# Django file cache
+.cache/

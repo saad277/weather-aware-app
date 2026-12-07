@@ -31,7 +31,7 @@ SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
 
 
 # Application definition
@@ -43,9 +43,13 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
+    'corsheaders',
+    'trips',
 ]
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -130,4 +134,59 @@ MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
+}
+
+
+# API
+# The React app is served from another origin (Vite dev server / static host).
+
+CORS_ALLOWED_ORIGINS = [
+    o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', 'http://localhost:5173').split(',') if o.strip()
+]
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.AllowAny'],
+    'UNAUTHENTICATED_USER': None,
+}
+
+# File cache is shared by all worker processes on a host, so a trip planned by
+# one worker can serve its forecast grid from another.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': os.environ.get('CACHE_DIR', str(BASE_DIR / '.cache')),
+        'OPTIONS': {'MAX_ENTRIES': 20_000},
+    }
+}
+
+# Weather (Open-Meteo, no API key needed)
+OPEN_METEO_URL = os.environ.get('OPEN_METEO_URL', 'https://api.open-meteo.com/v1/forecast')
+WEATHER_FORECAST_HOURS = 168  # 7 days from the current hour
+WEATHER_SNAP_DEGREES = 0.1  # ~7 mi; nearby checkpoints share one forecast
+WEATHER_CACHE_SECONDS = 30 * 60
+WEATHER_REQUEST_TIMEOUT = 15
+TRIP_CACHE_SECONDS = 2 * 60 * 60
+
+# Outbound HTTP: a generic client name, as the public services ask callers to identify themselves
+HTTP_USER_AGENT = os.environ.get('HTTP_USER_AGENT', 'weather-aware-routing/0.1')
+
+# Routing (OSRM). The public demo server allows ~1 request/second and car
+# profile only; point OSRM_URL at a self-hosted instance for production.
+OSRM_URL = os.environ.get('OSRM_URL', 'https://router.project-osrm.org')
+OSRM_REQUEST_TIMEOUT = 25
+OSRM_MIN_INTERVAL_SECONDS = float(os.environ.get('OSRM_MIN_INTERVAL_SECONDS', '1.0'))
+TRUCK_DURATION_FACTOR = 1.1  # trucks run ~10% slower than OSRM's car timings
+ROUTE_CACHE_SECONDS = 6 * 60 * 60
+
+# Geocoding (Photon, OpenStreetMap data)
+PHOTON_URL = os.environ.get('PHOTON_URL', 'https://photon.komoot.io/api/')
+GEOCODER_REQUEST_TIMEOUT = 8
+GEOCODER_CACHE_SECONDS = 24 * 60 * 60
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'loggers': {'trips': {'handlers': ['console'], 'level': 'INFO'}},
 }

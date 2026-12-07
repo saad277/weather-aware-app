@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { CITIES } from '../mocks/cities'
 import { nextHourLocalInput } from '../lib/format'
+import PlaceInput from './PlaceInput'
 
 const INTERVALS = [10, 25, 50]
 const LOAD_PRESETS = [20000, 35000, 45000]
+
+const DEFAULT_ORIGIN = { text: 'Denver, Colorado, US', place: { name: 'Denver, Colorado, US', lat: 39.73924, lng: -104.98486 } }
+const DEFAULT_DESTINATION = { text: 'Chicago, Illinois, US', place: { name: 'Chicago, Illinois, US', lat: 41.87556, lng: -87.62442 } }
 
 const inputClass =
   'block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-600 focus:outline-none disabled:bg-slate-50'
@@ -21,8 +24,8 @@ function Field({ label, htmlFor, children, hint }) {
 }
 
 export default function TripForm({ onSubmit, loading }) {
-  const [origin, setOrigin] = useState('Denver, CO')
-  const [destination, setDestination] = useState('Chicago, IL')
+  const [origin, setOrigin] = useState(DEFAULT_ORIGIN)
+  const [destination, setDestination] = useState(DEFAULT_DESTINATION)
   const [departure, setDeparture] = useState(nextHourLocalInput)
   const [loadLb, setLoadLb] = useState(38000)
   const [intervalMiles, setIntervalMiles] = useState(25)
@@ -30,8 +33,9 @@ export default function TripForm({ onSubmit, loading }) {
   function handleSubmit(e) {
     e.preventDefault()
     onSubmit({
-      origin,
-      destination,
+      // A picked suggestion carries coordinates; otherwise the server looks up the text
+      origin: origin.place ?? origin.text,
+      destination: destination.place ?? destination.text,
       departureTime: new Date(departure).toISOString(),
       loadLb: Number(loadLb),
       intervalMiles,
@@ -45,24 +49,18 @@ export default function TripForm({ onSubmit, loading }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <datalist id="cities">
-        {CITIES.map((c) => (
-          <option key={c.name} value={c.name} />
-        ))}
-      </datalist>
-
       <div className="relative space-y-3">
         <Field label="Origin" htmlFor="origin">
-          <input id="origin" list="cities" required value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder="City, State" className={inputClass} />
+          <PlaceInput id="origin" value={origin} onChange={setOrigin} placeholder="City or address" className={inputClass} />
         </Field>
         <Field label="Destination" htmlFor="destination">
-          <input id="destination" list="cities" required value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="City, State" className={inputClass} />
+          <PlaceInput id="destination" value={destination} onChange={setDestination} placeholder="City or address" className={inputClass} />
         </Field>
         <button
           type="button"
           onClick={swap}
           title="Swap origin and destination"
-          className="absolute top-[42px] right-2 z-10 grid size-7 place-items-center rounded-full bg-white text-slate-500 shadow ring-1 ring-slate-200 hover:text-sky-700"
+          className="absolute top-[47px] right-9 z-20 grid size-7 place-items-center rounded-full bg-white text-slate-500 shadow ring-1 ring-slate-200 hover:text-sky-700"
         >
           <svg viewBox="0 0 20 20" fill="currentColor" className="size-4">
             <path fillRule="evenodd" d="M2.24 6.8a.75.75 0 0 0 1.06-.04l1.95-2.1v8.59a.75.75 0 0 0 1.5 0V4.66l1.95 2.1a.75.75 0 1 0 1.1-1.02l-3.25-3.5a.75.75 0 0 0-1.1 0L2.2 5.74a.75.75 0 0 0 .04 1.06Zm8 6.4a.75.75 0 0 0-.04 1.06l3.25 3.5a.75.75 0 0 0 1.1 0l3.25-3.5a.75.75 0 1 0-1.1-1.02l-1.95 2.1V6.75a.75.75 0 0 0-1.5 0v8.59l-1.95-2.1a.75.75 0 0 0-1.06-.04Z" clipRule="evenodd" />

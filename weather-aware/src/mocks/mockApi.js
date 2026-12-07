@@ -113,13 +113,20 @@ function explainRecommendation(best, runnerUp) {
  * POST /api/trips/plan/
  * body: { origin, destination, departureTime (ISO), loadLb, intervalMiles }
  */
+export async function searchPlaces(query) {
+  await delay(150)
+  const q = query.trim().toLowerCase()
+  return CITIES.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 6)
+}
+
 export async function planTrip({ origin, destination, departureTime, loadLb, intervalMiles }) {
   await delay(700)
 
-  const from = geocode(origin)
-  const to = geocode(destination)
+  const resolve = (value) => (typeof value === 'string' ? geocode(value) : value)
+  const from = resolve(origin)
+  const to = resolve(destination)
   if (!from || !to) {
-    const missing = !from ? origin : destination
+    const missing = !from ? origin.name ?? origin : destination.name ?? destination
     throw new Error(`Couldn't find "${missing}". Mock data supports: ${CITIES.map((c) => c.name.split(',')[0]).join(', ')}.`)
   }
   if (from.name === to.name) throw new Error('Origin and destination must be different.')
