@@ -3,13 +3,6 @@
 
 @theme {
   --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
-
-  /* Risk palette, shared by map markers, badges and the heatmap legend */
-  --color-risk-low: #16a34a;
-  --color-risk-moderate: #ca8a04;
-  --color-risk-high: #ea580c;
-  --color-risk-severe: #dc2626;
-  --color-risk-notravel: #7e22ce;
 }
 
 html,

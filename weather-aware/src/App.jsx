@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from 'react'
-import { USING_MOCK_API } from './api/client'
 import useTripPlanner from './hooks/useTripPlanner'
 import TripForm from './components/TripForm'
 import RouteList from './components/RouteList'
@@ -81,11 +80,6 @@ export default function App() {
             <h1 className="text-base leading-tight font-semibold text-slate-900">Weather-Aware Routing</h1>
             <p className="text-xs text-slate-500">Safest route for your load and departure</p>
           </div>
-          {USING_MOCK_API && (
-            <span title="Using in-browser mock data until the Django API is connected" className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200">
-              DEMO DATA
-            </span>
-          )}
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">

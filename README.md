@@ -96,7 +96,7 @@ npm install
 npm run dev                  # http://localhost:5173
 ```
 
-The frontend calls `http://localhost:8000/api` by default. To work on the UI without the backend, set `VITE_USE_MOCK=true` in `weather-aware/.env`. Demo mode uses made-up routes, weather and a 20-city list; the request and response formats match the real API.
+The frontend calls `http://localhost:8000/api` by default.
 
 ### Tests
 
@@ -134,7 +134,6 @@ Fixed settings such as cache lifetimes, forecast hours and the truck speed facto
 | Variable | Default | Purpose |
 |---|---|---|
 | `VITE_API_BASE_URL` | `http://localhost:8000/api` | Django API base URL |
-| `VITE_USE_MOCK` | `false` | `true` uses in-browser demo data |
 
 ## API
 
@@ -205,7 +204,6 @@ weather-aware/                    React app
     hooks/useTripPlanner.js       Plan request, then forecast grid, then draw heatmap frames
     components/                   TripForm, PlaceInput, RouteList, MapView, ForecastSlider, CheckpointPanel, RiskLegend
     lib/                          Risk levels and colours, heatmap drawing, geometry, formatting
-    mocks/                        Demo-mode stand-in for the API
 ```
 
 ## Limits and possible improvements
