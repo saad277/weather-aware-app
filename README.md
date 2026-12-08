@@ -2,7 +2,7 @@
 
 A React + Django web app that helps a truck driver choose the safest route. Enter an origin, a destination, a departure time and a load weight. The app compares 3 road routes against the hourly forecast at each checkpoint, at the time the truck is expected to reach it, and recommends the route with the least weather risk.
 
-<!-- Live demo: https://… · Walkthrough: https://loom.com/… -->
+**Live demo:** https://weather-aware-4xk9.onrender.com (hosted on Render's free plan, so the first request after a quiet spell can take 30–60 seconds while the backend wakes up)
 
 ## Features
 
@@ -110,6 +110,40 @@ cd weather-aware
 npm run lint
 ```
 
+## Deployment (Render)
+
+The app runs on [Render](https://render.com) as two services, defined in [`render.yaml`](render.yaml):
+
+| Service | Type | URL |
+|---|---|---|
+| `weather-aware` | Static site (Vite build of `weather-aware/`) | https://weather-aware-4xk9.onrender.com |
+| `weather-aware-api` | Python web service (Django + gunicorn, `backend/`) | https://weather-aware-api-w2i9.onrender.com |
+
+Every push to `main` redeploys both services. On each deploy the backend installs its requirements, runs `collectstatic` (static files are served by WhiteNoise) and `migrate`, then starts gunicorn.
+
+### Deploying your own copy
+
+1. In the Render Dashboard, choose **New → Blueprint** and select this repository. Render reads `render.yaml` and creates both services. It generates `DJANGO_SECRET_KEY`.
+2. Render may add a suffix to a service's URL (e.g. `-w2i9`) if the name is taken. After the first deploy, open each service, note its real URL, and set:
+
+   | Service | Variable | Value |
+   |---|---|---|
+   | `weather-aware-api` | `DJANGO_ALLOWED_HOSTS` | Backend hostname, no scheme: `weather-aware-api-xxxx.onrender.com` |
+   | `weather-aware-api` | `CORS_ALLOWED_ORIGINS` | Frontend URL, no trailing slash: `https://weather-aware-xxxx.onrender.com` |
+   | `weather-aware` | `VITE_API_BASE_URL` | Backend URL plus `/api`: `https://weather-aware-api-xxxx.onrender.com/api` |
+
+3. Redeploy the backend. Redeploy the frontend with **Clear build cache & deploy**, because Vite builds `VITE_API_BASE_URL` into the bundle.
+
+### Troubleshooting
+
+- **Backend returns 400 Bad Request:** `DJANGO_ALLOWED_HOSTS` doesn't match the backend's hostname.
+- **CORS error in the browser:** check that `CORS_ALLOWED_ORIGINS` exactly matches the frontend URL, and that the frontend build calls the right backend URL. Changing `VITE_API_BASE_URL` has no effect until the frontend is rebuilt.
+
+### Free plan limits
+
+- The backend sleeps after about 15 minutes without traffic and takes 30–60 seconds to wake.
+- The disk is wiped on every deploy and restart, so the file cache and the SQLite database start empty each time. This only costs extra calls to the outside APIs. Planned trips (and their heatmaps) are lost on restart.
+
 ## Configuration
 
 **Backend** (`backend/app/.env`):
@@ -200,8 +234,8 @@ backend/
       tests/                      Unit and API tests (all outside services faked)
 weather-aware/                    React app
   src/
-    api/client.js                 All backend calls
-    hooks/useTripPlanner.js       Plan request, then forecast grid, then draw heatmap frames
+    api/client.ts                 All backend calls
+    hooks/useTripPlanner.ts       Plan request, then forecast grid, then draw heatmap frames
     components/                   TripForm, PlaceInput, RouteList, MapView, ForecastSlider, CheckpointPanel, RiskLegend
     lib/                          Risk levels and colours, heatmap drawing, geometry, formatting
 ```
@@ -211,5 +245,5 @@ weather-aware/                    React app
 - **Car routing only.** The public OSRM server has no truck profile, so routes ignore truck restrictions such as low bridges and weight limits. Truck timing is approximated with a speed factor. Switching to Valhalla's `truck` costing with the load weight would fix this.
 - **Public servers.** OSRM's demo server is limited to about 1 request per second and has no uptime guarantee. Photon's public instance is fair-use only. Production should run its own instances, or use paid plans.
 - **Open-Meteo free tier.** About 10,000 location calls a day. One long trip with nothing cached uses a few hundred; caching (30 min for forecasts, 6 h for routes, 1 day for places) keeps repeat use cheap.
-- **Shared cache.** The file cache works across worker processes on one machine. Running on several machines would need Redis or similar.
+- **Shared cache.** The file cache works across worker processes on one machine, but it is lost on every Render deploy or restart. Running on several machines, or keeping the cache across restarts, would need Redis (e.g. Render Key Value) or similar.
 - **Wind gusts and visibility** are not part of the brief's rules, so they are not used.
