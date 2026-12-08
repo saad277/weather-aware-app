@@ -187,6 +187,9 @@ ROUTE_CACHE_SECONDS = 6 * 60 * 60
 PHOTON_URL = os.environ.get('PHOTON_URL', 'https://photon.komoot.io/api/')
 GEOCODER_REQUEST_TIMEOUT = 8
 GEOCODER_CACHE_SECONDS = 24 * 60 * 60
+# Fallback when Photon fails (e.g. it blocks Render's shared outbound IPs)
+OPEN_METEO_GEOCODING_URL = os.environ.get('OPEN_METEO_GEOCODING_URL', 'https://geocoding-api.open-meteo.com/v1/search')
+PHOTON_COOLDOWN_SECONDS = 10 * 60
 
 LOGGING = {
     'version': 1,

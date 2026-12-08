@@ -135,7 +135,7 @@ class ApiTests(SimpleTestCase):
         self.client = APIClient()
         for target, fake in (
             ('trips.views.OpenMeteoClient', FakeWeatherClient()),
-            ('trips.views.PhotonClient', FakeGeocoder()),
+            ('trips.views.Geocoder', FakeGeocoder()),
         ):
             patcher = mock.patch(target, return_value=fake)
             patcher.start()

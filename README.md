@@ -12,7 +12,7 @@ A React + Django web app that helps a truck driver choose the safest route. Ente
 - **Recommendation** ranked by fewest No Travel miles, then Severe miles, then High miles, then lowest average risk, then shortest travel time. The app states the reason in plain language.
 - **Map** of all routes and colour-coded checkpoints. Click a checkpoint for its wind, rain and snow values and arrival time.
 - **Weather heatmap along the trip corridor** with a 0–48 hour forecast slider and play button. It is off by default and loads when you switch it on, because each heatmap costs weather API calls. A truck marker shows where the selected route would be at the chosen hour, with or without the heatmap.
-- **Place search as you type** for cities and addresses (Photon / OpenStreetMap). Requests wait until typing pauses (300 ms), and stale ones are cancelled.
+- **Place search as you type** for cities and addresses (Photon / OpenStreetMap), falling back to Open-Meteo's place-name search when Photon is unavailable. Requests wait until typing pauses (300 ms), and stale ones are cancelled.
 - **Form validation** with react-hook-form: required places, a valid departure time, and a load between 0 and 80,000 lb.
 - **Loading states:** skeletons for route cards, the checkpoint table and place suggestions, plus spinners on the map, the plan button and the forecast slider.
 - **Errors as toasts** (sonner) instead of inline messages. Error boundaries around the map, the route list and the checkpoint table keep one crashed panel from blanking the app.
@@ -22,7 +22,7 @@ A React + Django web app that helps a truck driver choose the safest route. Ente
 ```
 React (Vite, Tailwind, Leaflet)            Django + DRF                      Open data APIs
 ┌──────────────────────────┐   JSON   ┌─────────────────────────────┐
-│ Trip form / place search │ ───────► │ /api/places/                │ ───► Photon (place search)
+│ Trip form / place search │ ───────► │ /api/places/                │ ───► Photon (place search; Open-Meteo fallback)
 │ Route cards, map,        │          │ /api/trips/plan/            │ ───► OSRM (routes)
 │ checkpoints table        │ ◄─────── │ /api/trips/{id}/forecast-grid│ ───► Open-Meteo (forecasts)
 │ Heatmap + 0–48h slider   │          │ file cache (forecasts, routes, trips)
@@ -33,7 +33,7 @@ None of the three services needs an API key. The backend does all the risk calcu
 
 ### How a trip is planned
 
-1. **Places.** If the user picked a suggestion, its coordinates are used as is. Free text is looked up with Photon, taking the top match.
+1. **Places.** If the user picked a suggestion, its coordinates are used as is. Free text is looked up with Photon, taking the top match. If Photon fails, the backend uses the Open-Meteo geocoding API for the next 10 minutes; it finds cities and towns but not street addresses.
 2. **Routes.** OSRM is asked for up to 3 alternatives. On long trips it often returns fewer, so the backend fills the gap by routing through a point pushed north or south of the midpoint. That route is kept only if:
    - at least 25% of it runs on different roads from the routes already found, and
    - it takes no more than 1.5× the fastest route's time.
@@ -160,6 +160,7 @@ Every push to `main` redeploys both services. On each deploy the backend install
 | `OSRM_URL` | `https://router.project-osrm.org` | OSRM server; use your own for production |
 | `OSRM_MIN_INTERVAL_SECONDS` | `1.0` | Minimum gap between OSRM calls |
 | `PHOTON_URL` | `https://photon.komoot.io/api/` | Photon geocoder |
+| `OPEN_METEO_GEOCODING_URL` | `https://geocoding-api.open-meteo.com/v1/search` | Fallback geocoder (place names only) |
 | `OPEN_METEO_URL` | `https://api.open-meteo.com/v1/forecast` | Open-Meteo forecast endpoint |
 | `CACHE_DIR` | `backend/app/.cache` | File cache location |
 | `HTTP_USER_AGENT` | `weather-aware-routing/0.1` | Name the app sends to the public APIs |
@@ -232,7 +233,7 @@ backend/
         risk.py                   Thresholds, load rules, severity score, ranking, explanation
         routing.py                OSRM client, alternative-route fill-in, loop removal
         weather.py                Open-Meteo client (batching, coordinate rounding, caching)
-        geocoding.py              Photon client
+        geocoding.py              Photon client, Open-Meteo geocoding fallback
         geo.py                    Distance, interpolation, simplification
       tests/                      Unit and API tests (all outside services faked)
 weather-aware/                    React app
@@ -252,7 +253,7 @@ weather-aware/                    React app
 ## Limits and possible improvements
 
 - **Car routing only.** The public OSRM server has no truck profile, so routes ignore truck restrictions such as low bridges and weight limits. Truck timing is approximated with a speed factor. Switching to Valhalla's `truck` costing with the load weight would fix this.
-- **Public servers.** OSRM's demo server is limited to about 1 request per second and has no uptime guarantee. Photon's public instance is fair-use only. Production should run its own instances, or use paid plans.
+- **Public servers.** OSRM's demo server is limited to about 1 request per second and has no uptime guarantee. Photon's public instance is fair-use only and can block shared cloud IPs such as Render's (HTTP 403); place search then falls back to Open-Meteo, without street addresses. Production should run its own instances, or use paid plans.
 - **Open-Meteo free tier.** About 10,000 location calls a day, counted per IP address. On Render's free plan, outgoing IP addresses are shared with other apps, so the limit can run out early (HTTP 429). To keep usage down, checkpoints snap to a 0.25° (~17 mi) grid, the heatmap uses about 45–55 cells and loads only when switched on, and forecasts are cached for 90 minutes (routes 6 h, places 1 day). If the limit is still a problem, use an Open-Meteo API key, or the NOAA NWS API for US checkpoint forecasts.
 - **Shared cache.** The file cache works across worker processes on one machine, but it is lost on every Render deploy or restart. Running on several machines, or keeping the cache across restarts, would need Redis (e.g. Render Key Value) or similar.
 - **Wind gusts and visibility** are not part of the brief's rules, so they are not used.

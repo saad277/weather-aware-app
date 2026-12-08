@@ -3,7 +3,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .serializers import PlaceSearchSerializer, PlanTripSerializer
-from .services.geocoding import GeocodingError, PhotonClient
+from .services.geocoding import Geocoder, GeocodingError
 from .services.planner import PlanningError, TripNotFound, corridor_forecast, plan_trip
 from .services.routing import NoRouteFound, RoutingError
 from .services.weather import OpenMeteoClient, WeatherServiceError
@@ -28,7 +28,7 @@ def places(request):
     if not serializer.is_valid():
         return Response({'results': []})
     try:
-        results = PhotonClient().search(serializer.validated_data['q'])
+        results = Geocoder().search(serializer.validated_data['q'])
     except GeocodingError as exc:
         return _error(str(exc), status.HTTP_502_BAD_GATEWAY)
     return Response({'results': [p.as_dict() for p in results]})
@@ -49,7 +49,7 @@ def plan(request):
             load_lb=data['loadLb'],
             interval_miles=data['intervalMiles'],
             weather_client=OpenMeteoClient(),
-            geocoder=PhotonClient(),
+            geocoder=Geocoder(),
         )
     except (PlanningError, NoRouteFound) as exc:
         return _error(str(exc), status.HTTP_400_BAD_REQUEST)
