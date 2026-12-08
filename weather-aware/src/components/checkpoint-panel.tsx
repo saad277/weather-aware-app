@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { riskInfo } from '../lib/risk'
 import { formatDuration, formatEta, formatMiles } from '../lib/format'
-import RiskBadge from './RiskBadge'
-import type { Route } from '../types'
+import RiskBadge from './risk-badge'
+import type { Route } from '../models'
 
 interface ValueProps {
   value: number
@@ -10,7 +10,7 @@ interface ValueProps {
   level: number
 }
 
-function Value({ value, unit, level }: ValueProps) {
+const Value = ({ value, unit, level }: ValueProps) => {
   return (
     <span className="tabular-nums" style={level > 0 ? { color: riskInfo(level).color, fontWeight: 600 } : undefined}>
       {value}
@@ -25,7 +25,7 @@ interface CheckpointPanelProps {
   onFocus: (index: number | null) => void
 }
 
-export default function CheckpointPanel({ route, focusedIndex, onFocus }: CheckpointPanelProps) {
+const CheckpointPanel = ({ route, focusedIndex, onFocus }: CheckpointPanelProps) => {
   const [collapsed, setCollapsed] = useState(false)
 
   return (
@@ -94,3 +94,5 @@ export default function CheckpointPanel({ route, focusedIndex, onFocus }: Checkp
     </section>
   )
 }
+
+export default CheckpointPanel

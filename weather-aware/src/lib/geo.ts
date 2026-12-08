@@ -1,4 +1,4 @@
-import type { LatLng } from '../types'
+import type { LatLng } from '../models'
 
 const EARTH_RADIUS_MI = 3958.8
 const toRad = (d: number) => (d * Math.PI) / 180

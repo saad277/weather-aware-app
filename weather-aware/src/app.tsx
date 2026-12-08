@@ -1,34 +1,29 @@
-import { useCallback, useMemo, useState } from 'react'
-import useTripPlanner from './hooks/useTripPlanner'
-import TripForm from './components/TripForm'
-import RouteList from './components/RouteList'
-import MapView from './components/MapView'
-import ForecastSlider from './components/ForecastSlider'
-import RiskLegend from './components/RiskLegend'
-import CheckpointPanel from './components/CheckpointPanel'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { wakeServer } from './api/client'
+import useTripPlanner from './hooks/use-trip-planner'
+import TripForm from './components/trip-form'
+import RouteList from './components/route-list'
+import RouteListSkeleton from './components/route-list-skeleton'
+import MapView from './components/map-view'
+import MapLoadingOverlay from './components/map-loading-overlay'
+import EmptyState from './components/empty-state'
+import ForecastSlider from './components/forecast-slider'
+import RiskLegend from './components/risk-legend'
+import CheckpointPanel from './components/checkpoint-panel'
+import CheckpointPanelSkeleton from './components/checkpoint-panel-skeleton'
+import ErrorBoundary from './components/error-boundary'
+import Skeleton from './components/ui/skeleton'
 import { formatLoad } from './lib/format'
-import type { PlanTripParams } from './types'
-import type { HeatmapLayer } from './components/MapView'
-import type { TripWindow } from './components/ForecastSlider'
+import type { HeatmapLayer, PlanTripParams, TripWindow } from './models'
 
 const HOUR_MS = 3600_000
 
-function EmptyState() {
-  return (
-    <div className="pointer-events-none absolute inset-0 z-[500] grid place-items-center p-6">
-      <div className="max-w-sm rounded-2xl bg-white/95 p-6 text-center shadow-xl ring-1 ring-slate-200 backdrop-blur">
-        <div className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-sky-50 text-2xl">🚚</div>
-        <h2 className="font-semibold text-slate-900">Plan a weather-safe trip</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Enter your origin, destination, departure time and load. We'll compare 3 routes against the forecast at each checkpoint.
-        </p>
-      </div>
-    </div>
-  )
-}
+const App = () => {
+  const { trip, status, forecast, forecastLoading, plan } = useTripPlanner()
+  const planning = status === 'loading'
 
-export default function App() {
-  const { trip, status, error, forecast, forecastLoading, plan } = useTripPlanner()
+  // Start booting a sleeping server while the user fills in the form
+  useEffect(() => wakeServer(), [])
   const [selection, setSelection] = useState<{ tripId: string | null; routeId: string | null }>({ tripId: null, routeId: null })
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null)
   const [forecastHour, setForecastHour] = useState(0)
@@ -86,40 +81,49 @@ export default function App() {
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
-          <TripForm onSubmit={handlePlan} loading={status === 'loading'} />
+          <TripForm onSubmit={handlePlan} loading={planning} />
 
-          {status === 'error' && (
-            <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
-              {error}
-            </div>
-          )}
-
-          {trip && status !== 'error' && (
-            <div className={`space-y-3 transition-opacity ${status === 'loading' ? 'opacity-50' : ''}`}>
+          {planning ? (
+            <div className="space-y-3">
               <div className="flex items-baseline justify-between border-t border-slate-100 pt-4">
                 <h2 className="text-sm font-semibold text-slate-900">Route options</h2>
-                <span className="text-xs text-slate-500">
-                  {formatLoad(trip.loadLb)} · every {trip.intervalMiles} mi
-                </span>
+                <Skeleton className="h-3 w-28" />
               </div>
-              <RouteList trip={trip} selectedRouteId={selectedRouteId} onSelect={selectRoute} />
+              <RouteListSkeleton />
             </div>
+          ) : (
+            trip && (
+              <div className="space-y-3">
+                <div className="flex items-baseline justify-between border-t border-slate-100 pt-4">
+                  <h2 className="text-sm font-semibold text-slate-900">Route options</h2>
+                  <span className="text-xs text-slate-500">
+                    {formatLoad(trip.loadLb)} · every {trip.intervalMiles} mi
+                  </span>
+                </div>
+                <ErrorBoundary key={trip.tripId} name="The route list">
+                  <RouteList trip={trip} selectedRouteId={selectedRouteId} onSelect={selectRoute} />
+                </ErrorBoundary>
+              </div>
+            )
           )}
         </div>
       </aside>
 
       <main className="flex min-h-[70vh] flex-1 flex-col lg:min-h-0">
         <div className="relative min-h-0 flex-1">
-          <MapView
-            trip={trip}
-            selectedRouteId={selectedRouteId}
-            onSelectRoute={selectRoute}
-            heatmap={heatmap}
-            focusedCheckpoint={focusedCheckpoint}
-            sliderTime={sliderTime}
-          />
+          <ErrorBoundary name="The map">
+            <MapView
+              trip={trip}
+              selectedRouteId={selectedRouteId}
+              onSelectRoute={selectRoute}
+              heatmap={heatmap}
+              focusedCheckpoint={focusedCheckpoint}
+              sliderTime={sliderTime}
+            />
+          </ErrorBoundary>
 
-          {!trip && status !== 'loading' && <EmptyState />}
+          {!trip && !planning && <EmptyState />}
+          {planning && <MapLoadingOverlay />}
 
           <div className="absolute top-3 right-3 z-[500]">
             <RiskLegend />
@@ -141,8 +145,18 @@ export default function App() {
           )}
         </div>
 
-        {selectedRoute && <CheckpointPanel key={selectedRoute.id} route={selectedRoute} focusedIndex={focusedIndex} onFocus={setFocusedIndex} />}
+        {planning ? (
+          <CheckpointPanelSkeleton />
+        ) : (
+          selectedRoute && (
+            <ErrorBoundary key={selectedRoute.id} name="The checkpoint table">
+              <CheckpointPanel route={selectedRoute} focusedIndex={focusedIndex} onFocus={setFocusedIndex} />
+            </ErrorBoundary>
+          )
+        )}
       </main>
     </div>
   )
 }
+
+export default App

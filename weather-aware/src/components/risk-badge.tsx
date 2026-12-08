@@ -5,7 +5,7 @@ interface RiskBadgeProps {
   size?: 'xs' | 'sm'
 }
 
-export default function RiskBadge({ level, size = 'sm' }: RiskBadgeProps) {
+const RiskBadge = ({ level, size = 'sm' }: RiskBadgeProps) => {
   const info = riskInfo(level)
   const sizing = size === 'xs' ? 'px-1.5 py-0 text-[11px]' : 'px-2 py-0.5 text-xs'
   return (
@@ -15,3 +15,5 @@ export default function RiskBadge({ level, size = 'sm' }: RiskBadgeProps) {
     </span>
   )
 }
+
+export default RiskBadge

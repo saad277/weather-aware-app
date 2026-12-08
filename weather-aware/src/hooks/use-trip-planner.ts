@@ -1,18 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
-import type { LatLngBoundsLiteral } from 'leaflet'
-import { getCorridorForecast, planTrip } from '../api/client'
+import { toast } from 'sonner'
+import { getCorridorForecast, planTrip } from '../api/trips'
 import { renderFrames } from '../lib/heatmap'
-import type { PlanTripParams, Trip } from '../types'
-
-export type PlanStatus = 'idle' | 'loading' | 'success' | 'error'
-
-export interface ForecastFrames {
-  forecastStart: string
-  hours: number
-  bounds: LatLngBoundsLiteral
-  /** PNG data URLs, one per forecast hour */
-  frames: string[]
-}
+import type { ForecastFrames, PlanStatus, PlanTripParams, Trip } from '../models'
 
 /**
  * Plans a trip, then loads the corridor forecast and pre-renders every
@@ -21,7 +11,6 @@ export interface ForecastFrames {
 export default function useTripPlanner() {
   const [trip, setTrip] = useState<Trip | null>(null)
   const [status, setStatus] = useState<PlanStatus>('idle')
-  const [error, setError] = useState<string | null>(null)
   const [forecast, setForecast] = useState<ForecastFrames | null>(null)
   const [forecastLoading, setForecastLoading] = useState(false)
   const requestId = useRef(0)
@@ -29,7 +18,6 @@ export default function useTripPlanner() {
   const plan = useCallback(async (params: PlanTripParams) => {
     const id = ++requestId.current
     setStatus('loading')
-    setError(null)
     setForecast(null)
 
     let result: Trip
@@ -38,7 +26,10 @@ export default function useTripPlanner() {
     } catch (err) {
       if (id !== requestId.current) return
       setStatus('error')
-      setError((err instanceof Error && err.message) || 'Something went wrong')
+      toast.error("Couldn't plan the trip", {
+        id: 'plan-trip',
+        description: (err instanceof Error && err.message) || 'Something went wrong',
+      })
       return
     }
     if (id !== requestId.current) return
@@ -60,11 +51,16 @@ export default function useTripPlanner() {
         frames: renderFrames(grid),
       })
     } catch (err) {
+      if (id !== requestId.current) return
       console.error('Forecast grid failed', err)
+      toast.warning('Forecast heatmap unavailable', {
+        id: 'forecast-grid',
+        description: 'Routes and checkpoint risks are still valid. Try planning again to load the heatmap.',
+      })
     } finally {
       if (id === requestId.current) setForecastLoading(false)
     }
   }, [])
 
-  return { trip, status, error, forecast, forecastLoading, plan }
+  return { trip, status, forecast, forecastLoading, plan }
 }

@@ -7,7 +7,7 @@ const ROWS: [string, string[]][] = [
   ['Snow (in/hr)', ['<0.5', '0.5–1.0', '1.0–2.0', '2.0–3.0', '>3.0']],
 ]
 
-export default function RiskLegend() {
+const RiskLegend = () => {
   const [open, setOpen] = useState(false)
   return (
     <div className="rounded-xl bg-white/95 p-2.5 text-xs shadow-lg ring-1 ring-slate-200 backdrop-blur">
@@ -59,3 +59,5 @@ export default function RiskLegend() {
     </div>
   )
 }
+
+export default RiskLegend

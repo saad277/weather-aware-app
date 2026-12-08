@@ -1,7 +1,7 @@
 // Risk levels as returned by the API (0 = Low … 4 = No Travel), with display
 // labels and colours. Classification itself happens in the backend.
 
-import type { RiskLevel } from '../types'
+import type { RiskInfo, RiskLevel } from '../models'
 
 export const RISK = {
   LOW: 0,
@@ -10,15 +10,6 @@ export const RISK = {
   SEVERE: 3,
   NO_TRAVEL: 4,
 } as const satisfies Record<string, RiskLevel>
-
-export interface RiskInfo {
-  level: RiskLevel
-  key: string
-  label: string
-  color: string
-  /** Tailwind classes for <RiskBadge> */
-  badge: string
-}
 
 export const RISK_LEVELS: readonly RiskInfo[] = [
   { level: RISK.LOW, key: 'low', label: 'Low', color: '#16a34a', badge: 'bg-green-100 text-green-800 ring-green-600/20' },

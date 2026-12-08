@@ -2,7 +2,7 @@
 // over the corridor bounds and the browser's bilinear scaling smooths the
 // cells into a continuous field, so the slider only swaps an image URL.
 
-import type { CorridorForecast } from '../types'
+import type { CorridorForecast } from '../models'
 
 /** [r, g, b, alpha] */
 type Rgba = [number, number, number, number]

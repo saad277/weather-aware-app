@@ -234,9 +234,14 @@ backend/
       tests/                      Unit and API tests (all outside services faked)
 weather-aware/                    React app
   src/
-    api/client.ts                 All backend calls
-    hooks/useTripPlanner.ts       Plan request, then forecast grid, then draw heatmap frames
-    components/                   TripForm, PlaceInput, RouteList, MapView, ForecastSlider, CheckpointPanel, RiskLegend
+    api/client.ts                 HTTP helper (base URL, JSON, error messages)
+    api/places.ts, api/trips.ts   Backend endpoint calls
+    models/                       Types for API responses and view state, one file per domain
+    hooks/use-trip-planner.ts     Plan request, then forecast grid, then draw heatmap frames
+    hooks/use-debounced-value.ts  Debounce for place search
+    components/                   trip-form (react-hook-form), place-input, route-list, map-view, forecast-slider,
+                                  checkpoint-panel, risk-legend, plus skeleton loaders
+    components/ui/                Spinner and Skeleton
     lib/                          Risk levels and colours, heatmap drawing, geometry, formatting
 ```
 

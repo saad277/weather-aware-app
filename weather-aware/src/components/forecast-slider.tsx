@@ -1,13 +1,10 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import Skeleton from './ui/skeleton'
+import Spinner from './ui/spinner'
+import type { TripWindow } from '../models'
 
 const HOUR_MS = 3600_000
 const timeFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
-
-export interface TripWindow {
-  /** Epoch ms */
-  start: number
-  end: number
-}
 
 interface ForecastSliderProps {
   hour: number
@@ -20,7 +17,7 @@ interface ForecastSliderProps {
   onToggleVisible: () => void
 }
 
-export default function ForecastSlider({
+const ForecastSlider = ({
   hour,
   maxHour,
   onChange,
@@ -29,7 +26,7 @@ export default function ForecastSlider({
   loading,
   visible,
   onToggleVisible,
-}: ForecastSliderProps) {
+}: ForecastSliderProps) => {
   const [playing, setPlaying] = useState(false)
 
   useEffect(() => {
@@ -72,7 +69,10 @@ export default function ForecastSlider({
               <span className="ml-1.5 font-normal text-slate-500">{timeFmt.format(start + hour * HOUR_MS)}</span>
             </span>
             {loading ? (
-              <span className="text-slate-400">Loading forecast…</span>
+              <span className="flex items-center gap-1.5 text-slate-400" role="status">
+                <Spinner className="size-3 border-slate-200 border-t-sky-600" />
+                Loading forecast…
+              </span>
             ) : (
               <label className="flex cursor-pointer items-center gap-1.5 text-slate-500 select-none">
                 <input type="checkbox" checked={visible} onChange={onToggleVisible} className="accent-sky-700" />
@@ -82,7 +82,11 @@ export default function ForecastSlider({
           </div>
 
           <div className="relative">
-            <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-slate-200" />
+            {loading ? (
+              <Skeleton className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full" />
+            ) : (
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-slate-200" />
+            )}
             {showWindow && (
               <div
                 className="pointer-events-none absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-amber-400"
@@ -122,3 +126,5 @@ export default function ForecastSlider({
     </div>
   )
 }
+
+export default ForecastSlider

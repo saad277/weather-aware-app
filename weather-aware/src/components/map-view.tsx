@@ -3,16 +3,16 @@ import { CircleMarker, ImageOverlay, MapContainer, Pane, Polyline, Popup, TileLa
 import { cumulativeMiles, pointAtMile } from '../lib/geo'
 import { riskInfo } from '../lib/risk'
 import { formatEta } from '../lib/format'
-import RiskBadge from './RiskBadge'
-import type { LatLngBoundsLiteral, LatLngTuple, LeafletEventHandlerFnMap } from 'leaflet'
-import type { Checkpoint, Place, Route, Trip } from '../types'
+import RiskBadge from './risk-badge'
+import type { LatLngTuple, LeafletEventHandlerFnMap } from 'leaflet'
+import type { Checkpoint, HeatmapLayer, Place, Route, Trip } from '../models'
 
 const US_CENTER: LatLngTuple = [39.5, -97]
 // Muted, keyless basemap so the heatmap and risk colours stand out
 const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'
 const TILE_ATTRIBUTION = 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ'
 
-function FitToTrip({ trip }: { trip: Trip }) {
+const FitToTrip = ({ trip }: { trip: Trip }) => {
   const map = useMap()
   useEffect(() => {
     if (!trip) return
@@ -23,7 +23,7 @@ function FitToTrip({ trip }: { trip: Trip }) {
   return null
 }
 
-function FlyToCheckpoint({ checkpoint }: { checkpoint: Checkpoint | null }) {
+const FlyToCheckpoint = ({ checkpoint }: { checkpoint: Checkpoint | null }) => {
   const map = useMap()
   useEffect(() => {
     if (checkpoint) map.flyTo([checkpoint.lat, checkpoint.lng], Math.max(map.getZoom(), 8), { duration: 0.6 })
@@ -31,7 +31,7 @@ function FlyToCheckpoint({ checkpoint }: { checkpoint: Checkpoint | null }) {
   return null
 }
 
-function CheckpointPopup({ cp, routeName }: { cp: Checkpoint; routeName: string }) {
+const CheckpointPopup = ({ cp, routeName }: { cp: Checkpoint; routeName: string }) => {
   const w = cp.weather
   return (
     <div className="min-w-44 space-y-1.5">
@@ -73,7 +73,7 @@ interface RouteLayersProps {
   focusedCheckpoint: Checkpoint | null
 }
 
-const RouteLayers = memo(function RouteLayers({ trip, selectedRouteId, onSelectRoute, focusedCheckpoint }: RouteLayersProps) {
+const RouteLayers = memo(({ trip, selectedRouteId, onSelectRoute, focusedCheckpoint }: RouteLayersProps) => {
   const ordered = [...trip.routes].sort((a, b) => Number(a.id === selectedRouteId) - Number(b.id === selectedRouteId))
 
   return (
@@ -151,9 +151,10 @@ const RouteLayers = memo(function RouteLayers({ trip, selectedRouteId, onSelectR
     </>
   )
 })
+RouteLayers.displayName = 'RouteLayers'
 
 /** Where the truck would be on the selected route at the slider's hour. */
-function TruckMarker({ route, time }: { route: Route; time: number }) {
+const TruckMarker = ({ route, time }: { route: Route; time: number }) => {
   const cum = useMemo(() => cumulativeMiles(route.geometry), [route])
   const dep = new Date(route.departureTime).getTime()
   const arr = new Date(route.arrivalTime).getTime()
@@ -171,11 +172,6 @@ function TruckMarker({ route, time }: { route: Route; time: number }) {
   )
 }
 
-export interface HeatmapLayer {
-  url: string
-  bounds: LatLngBoundsLiteral
-}
-
 interface MapViewProps {
   trip: Trip | null
   selectedRouteId: string | undefined
@@ -185,7 +181,7 @@ interface MapViewProps {
   sliderTime: number | null
 }
 
-export default function MapView({ trip, selectedRouteId, onSelectRoute, heatmap, focusedCheckpoint, sliderTime }: MapViewProps) {
+const MapView = ({ trip, selectedRouteId, onSelectRoute, heatmap, focusedCheckpoint, sliderTime }: MapViewProps) => {
   const selectedRoute = trip?.routes.find((r) => r.id === selectedRouteId)
 
   return (
@@ -210,4 +206,6 @@ export default function MapView({ trip, selectedRouteId, onSelectRoute, heatmap,
     </MapContainer>
   )
 }
+
+export default MapView
 
