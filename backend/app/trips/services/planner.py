@@ -15,8 +15,11 @@ from .geo import bounding_box, cumulative_miles, haversine_miles, point_at_mile,
 from .weather import current_hour, snap
 
 GRID_HOURS = 48
-GRID_MAX_CELLS = 40  # cells along the longest side
-GRID_STEPS_DEG = (0.25, 0.5, 1.0)
+# Each corridor cell is one Open-Meteo call, so keep the grid coarse; the
+# frontend smooths it when drawing. Every step puts cell centres on the 0.25°
+# lattice that checkpoints snap to, so both share cached forecasts.
+GRID_MAX_CELLS = 24  # cells along the longest side
+GRID_STEPS_DEG = (0.5, 1.0, 1.5, 2.0)
 CORRIDOR_RADIUS_MI = 60
 MILES_PER_DEG_LAT = 69.0
 TRIP_CACHE_PREFIX = 'trip:v1'

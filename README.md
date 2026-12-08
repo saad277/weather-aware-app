@@ -2,7 +2,7 @@
 
 A React + Django web app that helps a truck driver choose the safest route. Enter an origin, a destination, a departure time and a load weight. The app compares 3 road routes against the hourly forecast at each checkpoint, at the time the truck is expected to reach it, and recommends the route with the least weather risk.
 
-**Live demo:** https://weather-aware-4xk9.onrender.com (hosted on Render's free plan, so the first request after a quiet spell can take 30–60 seconds while the backend wakes up)
+**Live demo:** https://weather-aware-4xk9.onrender.com (hosted on Render's free plan, so the first request after a quiet spell can take 30–60 seconds while the backend wakes up; the app shows a "Waking up the server…" message while it does)
 
 ## Features
 
@@ -11,8 +11,11 @@ A React + Django web app that helps a truck driver choose the safest route. Ente
 - **Risk classification** using the wind, rain and snow thresholds and the load-weight rules (see [Risk rules](#risk-rules)).
 - **Recommendation** ranked by fewest No Travel miles, then Severe miles, then High miles, then lowest average risk, then shortest travel time. The app states the reason in plain language.
 - **Map** of all routes and colour-coded checkpoints. Click a checkpoint for its wind, rain and snow values and arrival time.
-- **Weather heatmap along the trip corridor** with a 0–48 hour forecast slider and play button. A truck marker shows where the selected route would be at the chosen hour.
-- **Place search as you type** for cities and addresses (Photon / OpenStreetMap).
+- **Weather heatmap along the trip corridor** with a 0–48 hour forecast slider and play button. It is off by default and loads when you switch it on, because each heatmap costs weather API calls. A truck marker shows where the selected route would be at the chosen hour, with or without the heatmap.
+- **Place search as you type** for cities and addresses (Photon / OpenStreetMap). Requests wait until typing pauses (300 ms), and stale ones are cancelled.
+- **Form validation** with react-hook-form: required places, a valid departure time, and a load between 0 and 80,000 lb.
+- **Loading states:** skeletons for route cards, the checkpoint table and place suggestions, plus spinners on the map, the plan button and the forecast slider.
+- **Errors as toasts** (sonner) instead of inline messages. Error boundaries around the map, the route list and the checkpoint table keep one crashed panel from blanking the app.
 
 ## Architecture
 
@@ -37,10 +40,10 @@ None of the three services needs an API key. The backend does all the risk calcu
 
    Routing through a fixed point can make OSRM drive out to it and turn around. Those out-and-back loops are removed, along with the time spent on them.
 3. **Checkpoints.** The backend places a checkpoint every N miles along each route, plus one at the destination. Arrival time at each comes from OSRM's per-segment road timings, slowed by 10% for trucks (`TRUCK_DURATION_FACTOR`).
-4. **Weather.** All checkpoints are fetched from Open-Meteo in batched requests. Each checkpoint uses the forecast hour nearest its arrival time.
+4. **Weather.** Checkpoints are snapped to a 0.25° (~17 mi) grid so nearby ones share a forecast, then fetched from Open-Meteo in batched requests and cached for 90 minutes. Each checkpoint uses the forecast hour nearest its arrival time.
 5. **Risk.** Each checkpoint takes the worst of its wind (with load rules), rain and snow levels. Each checkpoint covers the stretch of road since the previous one, and those miles are added up per level for each route.
 6. **Ranking.** Routes are sorted by the rules below, and the response explains which rule picked the winner.
-7. **Heatmap.** A grid covering the trip corridor is computed for hours 0–48. Each cell gets a continuous severity score from 0 to 4. The frontend draws every hour once as a small image and stretches it over the map, so moving the slider only swaps an image.
+7. **Heatmap** (only when the user switches it on). A coarse grid covering the trip corridor, at most 24 cells along its longest side, is computed for hours 0–48. Each cell gets a continuous severity score from 0 to 4. The frontend draws every hour once as a small image and stretches it over the map, so moving the slider only swaps an image.
 
 ## Risk rules
 
@@ -141,7 +144,7 @@ Every push to `main` redeploys both services. On each deploy the backend install
 
 ### Free plan limits
 
-- The backend sleeps after about 15 minutes without traffic and takes 30–60 seconds to wake.
+- The backend sleeps after about 15 minutes without traffic and takes 30–60 seconds to wake. The frontend sends a cheap request when it opens so the backend starts waking while you fill in the form. If a request takes over 3 seconds after 14+ minutes without a response, it shows a "Waking up the server…" toast until the backend answers.
 - The disk is wiped on every deploy and restart, so the file cache and the SQLite database start empty each time. This only costs extra calls to the outside APIs. Planned trips (and their heatmaps) are lost on restart.
 
 ## Configuration
@@ -212,7 +215,7 @@ Returns the heatmap grid for the trip corridor, hours 0–48:
 - `mask`: per cell, 0–1, for fading the corridor edge
 - `frames[hour][row * cols + col]`: severity 0–4, or `null` outside the corridor
 
-Cells sit on a fixed 0.25°/0.5°/1° lattice, so trips through the same area reuse cached forecasts. Trips stay available for 2 hours.
+Cells are 0.5°, 1°, 1.5° or 2° wide depending on trip length, with centres on the same 0.25° lattice that checkpoints snap to, so checkpoints and heatmaps through the same area reuse cached forecasts. Trips stay available for 2 hours.
 
 ## Project structure
 
@@ -234,13 +237,14 @@ backend/
       tests/                      Unit and API tests (all outside services faked)
 weather-aware/                    React app
   src/
-    api/client.ts                 HTTP helper (base URL, JSON, error messages)
+    api/client.ts                 HTTP helper (base URL, JSON, error messages, server wake-up toast)
     api/places.ts, api/trips.ts   Backend endpoint calls
     models/                       Types for API responses and view state, one file per domain
-    hooks/use-trip-planner.ts     Plan request, then forecast grid, then draw heatmap frames
+    hooks/use-trip-planner.ts     Plan request, then forecast grid, then draw heatmap frames; errors as toasts
     hooks/use-debounced-value.ts  Debounce for place search
     components/                   trip-form (react-hook-form), place-input, route-list, map-view, forecast-slider,
-                                  checkpoint-panel, risk-legend, plus skeleton loaders
+                                  checkpoint-panel, risk-legend, empty-state, error-boundary,
+                                  skeletons and the map loading overlay
     components/ui/                Spinner and Skeleton
     lib/                          Risk levels and colours, heatmap drawing, geometry, formatting
 ```
@@ -249,6 +253,6 @@ weather-aware/                    React app
 
 - **Car routing only.** The public OSRM server has no truck profile, so routes ignore truck restrictions such as low bridges and weight limits. Truck timing is approximated with a speed factor. Switching to Valhalla's `truck` costing with the load weight would fix this.
 - **Public servers.** OSRM's demo server is limited to about 1 request per second and has no uptime guarantee. Photon's public instance is fair-use only. Production should run its own instances, or use paid plans.
-- **Open-Meteo free tier.** About 10,000 location calls a day. One long trip with nothing cached uses a few hundred; caching (30 min for forecasts, 6 h for routes, 1 day for places) keeps repeat use cheap.
+- **Open-Meteo free tier.** About 10,000 location calls a day, counted per IP address. On Render's free plan, outgoing IP addresses are shared with other apps, so the limit can run out early (HTTP 429). To keep usage down, checkpoints snap to a 0.25° (~17 mi) grid, the heatmap uses about 45–55 cells and loads only when switched on, and forecasts are cached for 90 minutes (routes 6 h, places 1 day). If the limit is still a problem, use an Open-Meteo API key, or the NOAA NWS API for US checkpoint forecasts.
 - **Shared cache.** The file cache works across worker processes on one machine, but it is lost on every Render deploy or restart. Running on several machines, or keeping the cache across restarts, would need Redis (e.g. Render Key Value) or similar.
 - **Wind gusts and visibility** are not part of the brief's rules, so they are not used.

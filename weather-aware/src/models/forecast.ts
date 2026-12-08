@@ -17,6 +17,7 @@ export interface CorridorForecast {
 
 /** Corridor forecast pre-rendered to one image per hour */
 export interface ForecastFrames {
+  tripId: string
   forecastStart: string
   hours: number
   bounds: LatLngBoundsLiteral

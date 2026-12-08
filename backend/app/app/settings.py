@@ -165,8 +165,10 @@ CACHES = {
 # Weather (Open-Meteo, no API key needed)
 OPEN_METEO_URL = os.environ.get('OPEN_METEO_URL', 'https://api.open-meteo.com/v1/forecast')
 WEATHER_FORECAST_HOURS = 168  # 7 days from the current hour
-WEATHER_SNAP_DEGREES = 0.1  # ~7 mi; nearby checkpoints share one forecast
-WEATHER_CACHE_SECONDS = 30 * 60
+# Open-Meteo counts every location as one call (free tier ~10k/day, per IP),
+# so points are snapped coarsely and cached for longer than the hourly model update.
+WEATHER_SNAP_DEGREES = 0.25  # ~17 mi; matches the heatmap lattice so forecasts are shared
+WEATHER_CACHE_SECONDS = 90 * 60
 WEATHER_REQUEST_TIMEOUT = 15
 TRIP_CACHE_SECONDS = 2 * 60 * 60
 

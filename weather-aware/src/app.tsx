@@ -19,7 +19,7 @@ import type { HeatmapLayer, PlanTripParams, TripWindow } from './models'
 const HOUR_MS = 3600_000
 
 const App = () => {
-  const { trip, status, forecast, forecastLoading, plan } = useTripPlanner()
+  const { trip, status, forecast, forecastLoading, plan, loadForecast } = useTripPlanner()
   const planning = status === 'loading'
 
   // Start booting a sleeping server while the user fills in the form
@@ -27,7 +27,8 @@ const App = () => {
   const [selection, setSelection] = useState<{ tripId: string | null; routeId: string | null }>({ tripId: null, routeId: null })
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null)
   const [forecastHour, setForecastHour] = useState(0)
-  const [heatmapVisible, setHeatmapVisible] = useState(true)
+  // Off by default: each heatmap costs dozens of weather API calls
+  const [heatmapVisible, setHeatmapVisible] = useState(false)
 
   // Default to the recommended route whenever a new trip arrives
   const selectedRouteId = (trip && selection.tripId === trip.tripId ? selection.routeId : trip?.recommendedRouteId) ?? undefined
@@ -37,13 +38,21 @@ const App = () => {
   const handlePlan = useCallback(
     async (params: PlanTripParams) => {
       setFocusedIndex(null)
-      await plan(params)
+      const planned = await plan(params)
+      if (!planned) return
       // Start the slider at departure time
       const offset = Math.round((new Date(params.departureTime).getTime() - new Date().setMinutes(0, 0, 0)) / HOUR_MS)
       setForecastHour(Math.max(0, Math.min(48, offset)))
+      if (heatmapVisible) loadForecast(planned.tripId)
     },
-    [plan],
+    [plan, loadForecast, heatmapVisible],
   )
+
+  const toggleHeatmap = useCallback(() => {
+    const next = !heatmapVisible
+    setHeatmapVisible(next)
+    if (next && trip) loadForecast(trip.tripId)
+  }, [heatmapVisible, trip, loadForecast])
 
   const selectRoute = useCallback(
     (routeId: string) => {
@@ -54,11 +63,11 @@ const App = () => {
   )
 
   const heatmap = useMemo((): HeatmapLayer | null => {
-    if (!forecast || !heatmapVisible) return null
+    if (!forecast || !heatmapVisible || forecast.tripId !== trip?.tripId) return null
     return { url: forecast.frames[forecastHour], bounds: forecast.bounds }
-  }, [forecast, forecastHour, heatmapVisible])
+  }, [forecast, forecastHour, heatmapVisible, trip])
 
-  const forecastStart = forecast?.forecastStart ?? trip?.forecastStart
+  const forecastStart = (forecast?.tripId === trip?.tripId ? forecast?.forecastStart : undefined) ?? trip?.forecastStart
   const sliderTime = forecastStart ? new Date(forecastStart).getTime() + forecastHour * HOUR_MS : null
   const tripWindow: TripWindow | undefined = selectedRoute && {
     start: new Date(selectedRoute.departureTime).getTime(),
@@ -137,9 +146,9 @@ const App = () => {
                 onChange={setForecastHour}
                 forecastStart={forecastStart ?? trip.forecastStart}
                 tripWindow={tripWindow}
-                loading={forecastLoading || !forecast}
+                loading={forecastLoading}
                 visible={heatmapVisible}
-                onToggleVisible={() => setHeatmapVisible((v) => !v)}
+                onToggleVisible={toggleHeatmap}
               />
             </div>
           )}

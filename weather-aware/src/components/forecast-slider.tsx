@@ -1,5 +1,4 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import Skeleton from './ui/skeleton'
 import Spinner from './ui/spinner'
 import type { TripWindow } from '../models'
 
@@ -47,7 +46,6 @@ const ForecastSlider = ({
         <button
           type="button"
           onClick={() => setPlaying((p) => !p)}
-          disabled={loading}
           aria-label={playing ? 'Pause forecast animation' : 'Play forecast animation'}
           className="grid size-9 shrink-0 place-items-center rounded-full bg-sky-700 text-white shadow hover:bg-sky-800 disabled:opacity-50"
         >
@@ -71,7 +69,7 @@ const ForecastSlider = ({
             {loading ? (
               <span className="flex items-center gap-1.5 text-slate-400" role="status">
                 <Spinner className="size-3 border-slate-200 border-t-sky-600" />
-                Loading forecast…
+                Loading heatmap…
               </span>
             ) : (
               <label className="flex cursor-pointer items-center gap-1.5 text-slate-500 select-none">
@@ -82,11 +80,7 @@ const ForecastSlider = ({
           </div>
 
           <div className="relative">
-            {loading ? (
-              <Skeleton className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full" />
-            ) : (
-              <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-slate-200" />
-            )}
+            <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-slate-200" />
             {showWindow && (
               <div
                 className="pointer-events-none absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-amber-400"
@@ -100,7 +94,6 @@ const ForecastSlider = ({
               max={maxHour}
               step={1}
               value={hour}
-              disabled={loading}
               onChange={(e) => {
                 setPlaying(false)
                 onChange(Number(e.target.value))
