@@ -24,7 +24,7 @@ React (Vite, Tailwind, Leaflet)            Django + DRF                      Ope
 ┌──────────────────────────┐   JSON   ┌─────────────────────────────┐
 │ Trip form / place search │ ───────► │ /api/places/                │ ───► Photon (place search; Open-Meteo fallback)
 │ Route cards, map,        │          │ /api/trips/plan/            │ ───► OSRM (routes)
-│ checkpoints table        │ ◄─────── │ /api/trips/{id}/forecast-grid│ ───► Open-Meteo (forecasts)
+│ checkpoints table        │ ◄─────── │ /api/trips/{id}/forecast-grid│ ───► Open-Meteo (forecasts; MET Norway fallback)
 │ Heatmap + 0–48h slider   │          │ file cache (forecasts, routes, trips)
 └──────────────────────────┘          └─────────────────────────────┘
 ```
@@ -40,7 +40,7 @@ None of the three services needs an API key. The backend does all the risk calcu
 
    Routing through a fixed point can make OSRM drive out to it and turn around. Those out-and-back loops are removed, along with the time spent on them.
 3. **Checkpoints.** The backend places a checkpoint every N miles along each route, plus one at the destination. Arrival time at each comes from OSRM's per-segment road timings, slowed by 10% for trucks (`TRUCK_DURATION_FACTOR`).
-4. **Weather.** Checkpoints are snapped to a 0.25° (~17 mi) grid so nearby ones share a forecast, then fetched from Open-Meteo in batched requests and cached for 90 minutes. Each checkpoint uses the forecast hour nearest its arrival time.
+4. **Weather.** Checkpoints are snapped to a 0.25° (~17 mi) grid so nearby ones share a forecast, then fetched from Open-Meteo in batched requests and cached for 90 minutes. Each checkpoint uses the forecast hour nearest its arrival time. If Open-Meteo fails, the backend uses MET Norway instead: until midnight UTC after Open-Meteo's daily limit (HTTP 429), for an hour after its hourly limit, and for 10 minutes after any other error. Both providers share the same forecast cache.
 5. **Risk.** Each checkpoint takes the worst of its wind (with load rules), rain and snow levels. Each checkpoint covers the stretch of road since the previous one, and those miles are added up per level for each route.
 6. **Ranking.** Routes are sorted by the rules below, and the response explains which rule picked the winner.
 7. **Heatmap** (only when the user switches it on). A coarse grid covering the trip corridor, at most 24 cells along its longest side, is computed for hours 0–48. Each cell gets a continuous severity score from 0 to 4. The frontend draws every hour once as a small image and stretches it over the map, so moving the slider only swaps an image.
@@ -72,6 +72,7 @@ Route recommendation, in priority order:
 - **The worst condition sets the checkpoint's level.** For example, 10 mph wind with 0.3 in/hr rain is High.
 - **Average risk** is mile-weighted, on a scale of Low = 0 to No Travel = 4.
 - **Rain** includes Open-Meteo's `rain` and `showers`. Snow is Open-Meteo's `snowfall`, requested in inches.
+- **MET Norway fallback** has no snowfall field. Precipitation at or below 0.5 °C counts as snow, converted to depth at 7 in of snow per inch of water (Open-Meteo's ratio); anything warmer counts as rain. Wind is converted from m/s to mph and precipitation from mm to inches. After about 60 hours MET Norway forecasts in 6-hour steps, so each step's wind is held and its precipitation is spread evenly over its hours. Snow amounts are therefore less precise than with Open-Meteo.
 - **Forecast range.** Departures must be between 1 hour ago and 6 days ahead, to stay within the 7-day forecast window. A checkpoint reached after the forecast ends uses the last available hour and is marked `beyondForecast`.
 
 ## Running locally
@@ -105,7 +106,7 @@ The frontend calls `http://localhost:8000/api` by default.
 
 ```bash
 cd backend/app
-python manage.py test trips   # risk rules, ranking, planner, OSRM/Photon/Open-Meteo clients (no network)
+python manage.py test trips   # risk rules, ranking, planner, OSRM/Photon/Open-Meteo/MET Norway clients (no network)
 ```
 
 ```bash
@@ -133,6 +134,7 @@ Every push to `main` redeploys both services. On each deploy the backend install
    |---|---|---|
    | `weather-aware-api` | `DJANGO_ALLOWED_HOSTS` | Backend hostname, no scheme: `weather-aware-api-xxxx.onrender.com` |
    | `weather-aware-api` | `CORS_ALLOWED_ORIGINS` | Frontend URL, no trailing slash: `https://weather-aware-xxxx.onrender.com` |
+   | `weather-aware-api` | `HTTP_USER_AGENT` | App name plus contact, for MET Norway: `weather-aware-routing/0.1 (https://weather-aware-xxxx.onrender.com)` |
    | `weather-aware` | `VITE_API_BASE_URL` | Backend URL plus `/api`: `https://weather-aware-api-xxxx.onrender.com/api` |
 
 3. Redeploy the backend. Redeploy the frontend with **Clear build cache & deploy**, because Vite builds `VITE_API_BASE_URL` into the bundle.
@@ -162,8 +164,9 @@ Every push to `main` redeploys both services. On each deploy the backend install
 | `PHOTON_URL` | `https://photon.komoot.io/api/` | Photon geocoder |
 | `OPEN_METEO_GEOCODING_URL` | `https://geocoding-api.open-meteo.com/v1/search` | Fallback geocoder (place names only) |
 | `OPEN_METEO_URL` | `https://api.open-meteo.com/v1/forecast` | Open-Meteo forecast endpoint |
+| `MET_NORWAY_URL` | `https://api.met.no/weatherapi/locationforecast/2.0/compact` | Fallback forecast endpoint (MET Norway) |
 | `CACHE_DIR` | `backend/app/.cache` | File cache location |
-| `HTTP_USER_AGENT` | `weather-aware-routing/0.1` | Name the app sends to the public APIs |
+| `HTTP_USER_AGENT` | `weather-aware-routing/0.1` | Name the app sends to the public APIs. MET Norway requires an app name plus contact, e.g. `weather-aware-routing/0.1 (https://your-site.example)`, and may block generic values, so set this in production |
 
 Fixed settings such as cache lifetimes, forecast hours and the truck speed factor are in [`backend/app/app/settings.py`](backend/app/app/settings.py).
 
@@ -232,7 +235,7 @@ backend/
         planner.py                Routes → checkpoints → forecast at arrival time → risk → ranking; heatmap grid
         risk.py                   Thresholds, load rules, severity score, ranking, explanation
         routing.py                OSRM client, alternative-route fill-in, loop removal
-        weather.py                Open-Meteo client (batching, coordinate rounding, caching)
+        weather.py                Open-Meteo client, MET Norway fallback (batching, coordinate rounding, caching)
         geocoding.py              Photon client, Open-Meteo geocoding fallback
         geo.py                    Distance, interpolation, simplification
       tests/                      Unit and API tests (all outside services faked)
@@ -254,6 +257,6 @@ weather-aware/                    React app
 
 - **Car routing only.** The public OSRM server has no truck profile, so routes ignore truck restrictions such as low bridges and weight limits. Truck timing is approximated with a speed factor. Switching to Valhalla's `truck` costing with the load weight would fix this.
 - **Public servers.** OSRM's demo server is limited to about 1 request per second and has no uptime guarantee. Photon's public instance is fair-use only and can block shared cloud IPs such as Render's (HTTP 403); place search then falls back to Open-Meteo, without street addresses. Production should run its own instances, or use paid plans.
-- **Open-Meteo free tier.** About 10,000 location calls a day, counted per IP address. On Render's free plan, outgoing IP addresses are shared with other apps, so the limit can run out early (HTTP 429). To keep usage down, checkpoints snap to a 0.25° (~17 mi) grid, the heatmap uses about 45–55 cells and loads only when switched on, and forecasts are cached for 90 minutes (routes 6 h, places 1 day). If the limit is still a problem, use an Open-Meteo API key, or the NOAA NWS API for US checkpoint forecasts.
+- **Open-Meteo free tier.** About 10,000 location calls a day, counted per IP address. On Render's free plan, outgoing IP addresses are shared with other apps, so the limit can run out early (HTTP 429). To keep usage down, checkpoints snap to a 0.25° (~17 mi) grid, the heatmap uses about 45–55 cells and loads only when switched on, and forecasts are cached for 90 minutes (routes 6 h, places 1 day). When the limit runs out, forecasts come from MET Norway (free, no key, no daily cap, asks for under 20 requests per second). It takes one location per request, so a heatmap served by it makes a few hundred requests (8 at a time) and loads more slowly when nothing is cached. For full precision under heavy use, get an Open-Meteo API key.
 - **Shared cache.** The file cache works across worker processes on one machine, but it is lost on every Render deploy or restart. Running on several machines, or keeping the cache across restarts, would need Redis (e.g. Render Key Value) or similar.
 - **Wind gusts and visibility** are not part of the brief's rules, so they are not used.
