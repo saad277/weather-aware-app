@@ -6,7 +6,7 @@ from .serializers import PlaceSearchSerializer, PlanTripSerializer
 from .services.geocoding import Geocoder, GeocodingError
 from .services.planner import PlanningError, TripNotFound, corridor_forecast, plan_trip
 from .services.routing import NoRouteFound, RoutingError
-from .services.weather import OpenMeteoClient, WeatherServiceError
+from .services.weather import WeatherClient, WeatherServiceError
 
 # Failures of a third-party service are a bad gateway, not a bad request.
 UPSTREAM_ERRORS = (WeatherServiceError, RoutingError, GeocodingError)
@@ -48,7 +48,7 @@ def plan(request):
             departure=data['departureTime'],
             load_lb=data['loadLb'],
             interval_miles=data['intervalMiles'],
-            weather_client=OpenMeteoClient(),
+            weather_client=WeatherClient(),
             geocoder=Geocoder(),
         )
     except (PlanningError, NoRouteFound) as exc:
@@ -62,7 +62,7 @@ def plan(request):
 def forecast_grid(request, trip_id):
     """Hourly (0–48h) severity grid along the trip corridor, for the heatmap."""
     try:
-        return Response(corridor_forecast(trip_id, weather_client=OpenMeteoClient()))
+        return Response(corridor_forecast(trip_id, weather_client=WeatherClient()))
     except TripNotFound:
         return _error('Trip not found or expired. Plan it again.', status.HTTP_404_NOT_FOUND)
     except WeatherServiceError as exc:

@@ -171,8 +171,13 @@ WEATHER_SNAP_DEGREES = 0.25  # ~17 mi; matches the heatmap lattice so forecasts 
 WEATHER_CACHE_SECONDS = 90 * 60
 WEATHER_REQUEST_TIMEOUT = 15
 TRIP_CACHE_SECONDS = 2 * 60 * 60
+# Fallback when Open-Meteo fails (e.g. its per-IP daily limit on shared cloud IPs)
+MET_NORWAY_URL = os.environ.get('MET_NORWAY_URL', 'https://api.met.no/weatherapi/locationforecast/2.0/compact')
+WEATHER_FALLBACK_COOLDOWN_SECONDS = 10 * 60  # skip Open-Meteo this long after a non-daily-limit failure
 
-# Outbound HTTP: a generic client name, as the public services ask callers to identify themselves
+# Outbound HTTP: the public services ask callers to identify themselves. MET Norway
+# requires an app name plus contact (URL or email), e.g. 'weather-aware-routing/0.1 (https://example.com)',
+# and may reject generic values, so set HTTP_USER_AGENT in the deployment environment.
 HTTP_USER_AGENT = os.environ.get('HTTP_USER_AGENT', 'weather-aware-routing/0.1')
 
 # Routing (OSRM). The public demo server allows ~1 request/second and car

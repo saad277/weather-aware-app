@@ -4,7 +4,7 @@ from unittest import mock
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
-from trips.services.weather import OpenMeteoClient, WeatherServiceError, snap
+from trips.services.weather import MetNorwayClient, OpenMeteoClient, WeatherClient, WeatherServiceError, snap
 
 TEST_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 START = int(datetime(2026, 1, 1, tzinfo=timezone.utc).timestamp())
@@ -71,3 +71,76 @@ class OpenMeteoClientTests(SimpleTestCase):
 
     def test_snap_rounds_to_grid(self):
         self.assertEqual(snap(39.7392, -104.9903, precision=0.1), (39.7, -105.0))
+
+
+def met_step(hour, wind_ms, temp_c, one_hour=None, six_hours=None):
+    data = {'instant': {'details': {'wind_speed': wind_ms, 'air_temperature': temp_c}}}
+    if one_hour is not None:
+        data['next_1_hours'] = {'details': {'precipitation_amount': one_hour}}
+    if six_hours is not None:
+        data['next_6_hours'] = {'details': {'precipitation_amount': six_hours}}
+    when = datetime.fromtimestamp(START + hour * 3600, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    return {'time': when, 'data': data}
+
+
+def met_payload():
+    return {
+        'properties': {
+            'timeseries': [
+                met_step(0, 10.0, 5.0, one_hour=2.54),  # rain
+                met_step(1, 5.0, -2.0, one_hour=2.54, six_hours=6.0),  # snow
+                met_step(2, 0.0, 3.0, six_hours=15.24),  # 6-hour step to the end
+            ]
+        }
+    }
+
+
+@override_settings(CACHES=TEST_CACHE)
+class MetNorwayClientTests(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_parses_units_snow_and_six_hour_steps(self):
+        session = mock.Mock()
+        session.get.return_value = response(met_payload())
+        series = MetNorwayClient(session=session).hourly_series([(40.0, -100.0)])[(40.0, -100.0)]
+
+        self.assertEqual(series.start, START)
+        self.assertEqual(len(series.wind_mph), 8)  # 1 + 1 + 6 hours
+        self.assertEqual(series.wind_mph[:2], (22.37, 11.18))
+        self.assertEqual(series.rain_in_hr[:2], (0.1, 0.0))
+        self.assertEqual(series.snow_in_hr[:2], (0.0, 0.7))  # 0.1 in water at 7:1
+        # 0.6 in over 6 hours spread evenly
+        self.assertEqual(series.rain_in_hr[2:], (0.1,) * 6)
+        self.assertEqual(session.get.call_args.kwargs['params'], {'lat': '40.0000', 'lon': '-100.0000'})
+
+    def test_error_status_raises(self):
+        session = mock.Mock()
+        session.get.return_value = response({}, status=403)
+        with self.assertRaises(WeatherServiceError):
+            MetNorwayClient(session=session).hourly_series([(40.0, -100.0)])
+
+
+@override_settings(CACHES=TEST_CACHE)
+class WeatherClientTests(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_falls_back_on_daily_limit_and_skips_primary_afterwards(self):
+        primary, fallback = mock.Mock(), mock.Mock()
+        primary.hourly_series.side_effect = WeatherServiceError(
+            'limit', status=429, reason='Daily API request limit exceeded. Please try again tomorrow.'
+        )
+        fallback.hourly_series.return_value = {'ok': True}
+        client = WeatherClient(primary=primary, fallback=fallback)
+
+        self.assertEqual(client.hourly_series([(40.0, -100.0)]), {'ok': True})
+        client.hourly_series([(40.0, -100.0)])
+        self.assertEqual(primary.hourly_series.call_count, 1, 'primary should be skipped during cooldown')
+        self.assertEqual(fallback.hourly_series.call_count, 2)
+
+    def test_uses_primary_when_healthy(self):
+        primary, fallback = mock.Mock(), mock.Mock()
+        primary.hourly_series.return_value = {'primary': True}
+        self.assertEqual(WeatherClient(primary=primary, fallback=fallback).hourly_series([]), {'primary': True})
+        fallback.hourly_series.assert_not_called()
